@@ -291,6 +291,15 @@ tbody tr:hover td { background: var(--bg); }
 
 /* ══ WEEK COMPARE CARDS ══ */
 .wc-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+.sum-mode-btn{padding:5px 12px;border:1px solid var(--border2);border-radius:16px;background:var(--surface);font-size:12px;cursor:pointer;color:var(--text2)}
+.sum-mode-btn.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.lh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.lh-t{border:1px solid var(--border);border-radius:10px;padding:12px 14px;cursor:pointer;transition:.15s;background:var(--surface)}
+.lh-t:hover{border-color:var(--blue);box-shadow:0 2px 8px rgba(37,99,235,.12)}
+.lh-n{font-size:22px;font-weight:700;line-height:1.1}.lh-l{font-size:12.5px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.lh-s{font-size:11.5px;color:var(--text2);margin-top:4px;line-height:1.5}
+.lh-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border);cursor:pointer;font-size:12.5px}.lh-row:hover{background:var(--surface2)}
+@media(max-width:1100px){.lh-grid{grid-template-columns:repeat(2,1fr)}}
 .wc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; }
 .wc-label { font-size: 12px; color: var(--text2); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
 .wc-icon { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -658,7 +667,7 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
     <div class="logo-divider"></div>
     <div class="logo-sys">IQC_Management</div>
     <div class="logo-sys-en">Incoming Quality Control</div>
-    <div id="app-ver" style="font-size:10px;color:rgba(255,255,255,.55);margin-top:3px;font-family:monospace">ver v1214-38</div>
+    <div id="app-ver" style="font-size:10px;color:rgba(255,255,255,.55);margin-top:3px;font-family:monospace">ver v1214-40</div>
   </div>
 
   <div class="nav-group">
@@ -954,6 +963,13 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
     </div>
   </div>
 
+  <!-- 기간 선택 -->
+  <div style="display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12.5px;color:var(--text2)">
+    <b style="color:var(--text)">기간</b>
+    <button class="sum-mode-btn" data-m="week" onclick="setSumMode('week')">주별 (이번주)</button>
+    <button class="sum-mode-btn" data-m="month" onclick="setSumMode('month')">월별 (이번달)</button>
+    <span style="color:var(--text3)">아래 카드와 그래프가 고른 기간으로 바뀝니다. 막대를 누르면 그 기간에 등록된 항목이 보입니다.</span>
+  </div>
   <!-- 전주 대비 입고·부적합 현황 -->
   <div class="wc-grid">
     <!-- 이번주 입고 -->
@@ -1039,6 +1055,22 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
         <div class="wb" style="height:75%;background:var(--amber)"></div>
       </div>
       <span class="wc-delta delta-dn" id="sum-ca-delta">▼ -1건 처리 진행중</span>
+    </div>
+  </div>
+
+  <!-- 메뉴별 연동 현황 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-head"><div class="card-title">메뉴별 연동 현황 <span style="font-size:11px;font-weight:400;color:var(--text3)">(각 메뉴에 등록된 실제 데이터, 누르면 해당 메뉴로 이동)</span></div><span style="font-size:12px;color:var(--text2)" id="lh-period"></span></div>
+    <div id="lh-grid" class="lh-grid"></div>
+  </div>
+  <div class="row2">
+    <div class="card">
+      <div class="card-head"><div class="card-title">최근 입고 검사 <span style="font-size:11px;font-weight:400;color:var(--text3)">(입고 검사와 연동, 최근 검사일순)</span></div><span class="badge b-blue" id="lh-in-badge"></span></div>
+      <div id="lh-in-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">최근 박스 검사 AI 판정 <span style="font-size:11px;font-weight:400;color:var(--text3)">(박스 검사 이력과 연동)</span></div><span class="badge b-gray" id="lh-box-badge"></span></div>
+      <div id="lh-box-list"></div>
     </div>
   </div>
 
@@ -1862,13 +1894,10 @@ function renderNcSummary(){
   set('sum-nc-badge', '미처리 ' + unhandled.length + '건');
   set('sum-nc-rate', rows.length ? (Math.round((rows.length - open.length) / rows.length * 1000) / 10) + '%' : '—');
 
-  // 주간 집계 (월요일 시작, 최근 5주)
+  // 기간 집계 (주 또는 월, 최근 5개)
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  const weeks = [4,3,2,1,0].map(k => {
-    const st = new Date(monday); st.setDate(monday.getDate() - 7 * k);
-    const en = new Date(st); en.setDate(st.getDate() + 7);
-    return rows.filter(r => r.date && r.date >= st && r.date < en).length;
-  });
+  const _rg = _weekRanges().map(r => { const en = new Date(r.en); en.setDate(en.getDate() + 1); return { st: r.st, en }; });
+  const weeks = _rg.map(r => rows.filter(x => x.date && x.date >= r.st && x.date < r.en).length);
   const thisW = weeks[4], prevW = weeks[3], diff = thisW - prevW;
   set('sum-nc-week', thisW);
   set('sum-nc-prev', '전주 ' + prevW + '건');
@@ -1886,9 +1915,7 @@ function renderNcSummary(){
   if (bars){
     const mx = Math.max(1, ...weeks);
     bars.innerHTML = weeks.map((v, i) => `<div class="wb" style="height:${Math.max(8, Math.round(v / mx * 100))}%;background:${i === 4 ? 'var(--red)' : 'var(--border2)'}"></div>`).join('');
-    bars.dataset.info = JSON.stringify([4,3,2,1,0].map((k, i) => {
-      const st = new Date(monday); st.setDate(monday.getDate() - 7 * k);
-      const en = new Date(st); en.setDate(st.getDate() + 7);
+    bars.dataset.info = JSON.stringify(_rg.map(({ st, en }, i) => {
       const items = rows.filter(r => r.date && r.date >= st && r.date < en).map(r => `${r.seq} · ${r.vendor} ${r.pnum && r.pnum !== '—' ? r.pnum : ''} (${r.status})`);
       return { n: weeks[i], unit: '부적합 발생', items };
     }));
@@ -1910,16 +1937,12 @@ function renderNcSummary(){
     }
     const cb = document.getElementById('sum-ca-bars');
     if (cb){
-      const wk = [4,3,2,1,0].map(k => {
-        const st = new Date(monday); st.setDate(monday.getDate() - 7 * k);
-        const en = new Date(st); en.setDate(st.getDate() + 7);
+      const wk = _rg.map(({ st, en }) => {
         return caStore.filter(c => { const d = _ncParseDate(c.date, today); return d && d >= st && d < en; }).length;
       });
       const mx = Math.max(1, ...wk);
       cb.innerHTML = wk.map((v, i) => `<div class="wb" style="height:${Math.max(8, Math.round(v / mx * 100))}%;background:${i === 4 ? 'var(--amber)' : 'var(--border2)'}"></div>`).join('');
-      cb.dataset.info = JSON.stringify([4,3,2,1,0].map((k, i) => {
-        const st = new Date(monday); st.setDate(monday.getDate() - 7 * k);
-        const en = new Date(st); en.setDate(st.getDate() + 7);
+      cb.dataset.info = JSON.stringify(_rg.map(({ st, en }, i) => {
         const items = caStore.filter(c => { const d = _ncParseDate(c.date, today); return d && d >= st && d < en; }).map(c => `${c.num} · ${c.vendor} (${c.status})`);
         return { n: wk[i], unit: '대책서 접수', items };
       }));
@@ -1953,6 +1976,8 @@ function renderNcSummary(){
   renderIqcSummary();
   renderSupDash();
   decorateWeekBars();
+  _sumRelabel();
+  renderLinkHub();
   if (rows.length > 5) list.innerHTML += `<div style="font-size:11px;color:var(--text3);padding-top:8px">외 ${rows.length - 5}건 — <a href="#" onclick="goToItem('nonconf','');return false" style="color:var(--blue)">전체 보기</a></div>`;
 }
 (function(){
@@ -2016,10 +2041,20 @@ function renderTasks(){
 }
 
 /* ── 주간 막대: 아래에 날짜·요일 표시, 막대를 누르면 그 주 정보 표시 ── */
-const _WK_NAMES = ['4주전','3주전','2주전','지난주','이번주'];
+let _sumMode = (() => { try { return localStorage.getItem('paseco_sum_mode') || 'month'; } catch(e){ return 'month'; } })();
+const _WK_NAMES = new Proxy([], { get: (t, k) => (_sumMode === 'month'
+  ? _weekRanges().map((r, i) => i === 4 ? '이번달' : i === 3 ? '지난달' : (r.st.getMonth() + 1) + '월')
+  : ['4주전','3주전','2주전','지난주','이번주'])[k] });
+function _rngTxt(r){ return _sumMode === 'month' ? `${r.st.getFullYear()}.${r.st.getMonth() + 1}` : `${r.st.getMonth()+1}/${r.st.getDate()}~${r.en.getMonth()+1}/${r.en.getDate()}`; }
+function setSumMode(m){
+  _sumMode = m; try { localStorage.setItem('paseco_sum_mode', m); } catch(e){}
+  document.querySelectorAll('.sum-mode-btn').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  renderNcSummary();
+}
 const _DOW = ['일','월','화','수','목','금','토'];
 function _weekRanges(){
   const today = new Date(); today.setHours(0,0,0,0);
+  if (_sumMode === 'month') return [4,3,2,1,0].map(k => ({ st: new Date(today.getFullYear(), today.getMonth() - k, 1), en: new Date(today.getFullYear(), today.getMonth() - k + 1, 0) }));
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   return [4,3,2,1,0].map(k => {
     const st = new Date(monday); st.setDate(monday.getDate() - 7 * k);
@@ -2033,10 +2068,10 @@ function decorateWeekBars(){
   document.querySelectorAll('#sec-iqc-dash .week-bars').forEach(wb => {
     let lab = wb.nextElementSibling;
     if (!lab || !lab.classList.contains('wb-labels')) { lab = document.createElement('div'); lab.className = 'wb-labels'; wb.after(lab); }
-    lab.innerHTML = ranges.map((r, i) => `<div class="${i === 4 ? 'now' : ''}">${_md(r.st)}<br>~${_md(r.en)}</div>`).join('');
+    lab.innerHTML = ranges.map((r, i) => _sumMode === 'month' ? `<div class="${i === 4 ? 'now' : ''}">${r.st.getMonth() + 1}월<br>${i === 4 ? '(이번달)' : '&nbsp;'}</div>` : `<div class="${i === 4 ? 'now' : ''}">${_md(r.st)}<br>~${_md(r.en)}</div>`).join('');
     if (!wb.dataset.clickReady) {
       wb.dataset.clickReady = '1';
-      wb.title = '막대를 누르면 그 주 정보를 볼 수 있습니다';
+      wb.title = '막대를 누르면 그 기간 정보를 볼 수 있습니다';
       wb.addEventListener('click', e => {
         const bar = e.target.closest('.wb'); if (!bar) return;
         e.stopPropagation();
@@ -2053,7 +2088,7 @@ function _showWeekPop(wb, i, bar){
   bar.classList.add('sel');
   const r = _weekRanges()[i];
   const card = wb.closest('.wc-card');
-  const metric = (card?.querySelector('.wc-label')?.textContent || '').trim().replace(/^이번주\s*/, '');
+  const metric = (card?.querySelector('.wc-label')?.textContent || '').trim().replace(/^(이번주|이번달)\s*/, '');
   const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   let body;
   if (wb.dataset.info) {
@@ -2080,6 +2115,87 @@ document.addEventListener('scroll', () => { const pop = document.getElementById(
 
 
 /* ── 현황 요약 ↔ 입고 검사 연동 (입고 검사 표를 읽어 실시간 계산) ── */
+/* 기간 문구: 주별이면 "이번주, 전주", 월별이면 "이번달, 전월" */
+function _sumRelabel(){
+  const sec = document.getElementById('sec-iqc-dash'); if (!sec) return;
+  const M = _sumMode === 'month';
+  const pairs = M ? [['이번주','이번달'],['전주','전월'],['지난주','지난달'],['주차별','월별'],['최근 5주','최근 5개월'],['전월와','전월과']]
+                  : [['이번달','이번주'],['전월','전주'],['지난달','지난주'],['월별','주차별'],['최근 5개월','최근 5주'],['전주과','전주와']];
+  const skip = el => el.closest('.dash-hero') || el.closest('#lh-grid') || el.closest('.wb-labels') || el.closest('#sum-trend') || el.closest('#lh-in-list') || el.closest('#lh-box-list') || el.closest('.sum-mode-btn') || el.closest('#lh-period');
+  const w = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);
+  let n; while ((n = w.nextNode())){
+    if (!n.nodeValue.trim() || skip(n.parentElement)) continue;
+    let v = n.nodeValue; pairs.forEach(([a, b]) => { v = v.split(a).join(b); });
+    if (v !== n.nodeValue) n.nodeValue = v;
+  }
+  document.querySelectorAll('.sum-mode-btn').forEach(b => b.classList.toggle('on', b.dataset.m === _sumMode));
+}
+/* 메뉴별 연동 현황 + 최근 입고 검사 + 최근 박스 판정 */
+let _boxHist = null, _boxHistAt = 0;
+function renderLinkHub(){
+  const grid = document.getElementById('lh-grid'); if (!grid) return;
+  const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const rg = _weekRanges()[4], st = rg.st, en = new Date(rg.en); en.setDate(en.getDate() + 1);
+  const per = _sumMode === 'month' ? `${st.getMonth() + 1}월` : '이번주';
+  const inP = d => d && d >= st && d < en;
+  const pd = v => { if (!v) return null; const d = new Date(String(v).slice(0, 10)); return isNaN(d) ? null : d; };
+  document.getElementById('lh-period').textContent = `기준: ${per} (${_md(st)} ~ ${_md(rg.en)})`;
+  // 입고 검사
+  const iq = _iqcRows(), iqP = iq.filter(r => inP(r.date));
+  const okP = iqP.filter(r => r.result === '합격').length, jP = iqP.filter(r => r.result && r.result !== '검사중').length;
+  // 부적합, 대책서
+  const nc = typeof _ncRows === 'function' ? _ncRows() : [], ncP = nc.filter(r => inP(r.date)), ncOpen = nc.filter(r => r.status !== '완료').length;
+  const ca = typeof caStore !== 'undefined' ? caStore : [], caWait = ca.filter(c => c.status !== '승인완료').length;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const caP = ca.filter(c => inP(_ncParseDate(c.date, today))).length;
+  // 개선 제안
+  const ip = [..._ipStore.values()].map(ipNorm), ipP = ip.filter(x => inP(pd(x.date))), ipOpen = ip.filter(x => !/완료/.test(x.status || '')).length;
+  // 변경점
+  const ec = [..._ecStore.values()].map(ecNorm), ecP = ec.filter(x => inP(pd(x.date)));
+  // 입고/공정 품질 (올해 누계)
+  const Y = today.getFullYear();
+  if (typeof _sqLoaded !== 'undefined' && !_sqLoaded && !renderLinkHub._sqAsk && typeof fbDb !== 'undefined'){ renderLinkHub._sqAsk = 1; sqLoad().then(() => renderLinkHub()).catch(() => {}); }
+  const sq = (typeof _sqRows !== 'undefined' ? _sqRows : []).filter(r => (r.gubun === '입고' || r.gubun === '공정'));
+  const sqY = sq.filter(r => r.year === Y), sqP = sqY.filter(r => r.date ? inP(pd(r.date)) : (_sumMode === 'month' && r.month === st.getMonth() + 1));
+  const sqI = sqY.filter(r => r.gubun === '입고').length, sqRate = sqY.length ? Math.round(sqI / sqY.length * 1000) / 10 : null;
+  // 박스 검사 (클라우드 이력, 1분마다 새로 읽음)
+  if (typeof fbDb !== 'undefined' && Date.now() - _boxHistAt > 60000){
+    _boxHistAt = Date.now();
+    fbDb.collection('inspections').orderBy('createdAt', 'desc').limit(300).get()
+      .then(snap => { _boxHist = snap.docs.map(d => Object.assign({ _id: d.id }, d.data())); renderLinkHub(); })
+      .catch(e => { console.warn('박스 검사 이력 읽기 실패', e); _boxHist = _boxHist || []; });
+  }
+  const bxD = b => b.ts ? new Date(b.ts) : (b.createdAt && b.createdAt.toDate ? b.createdAt.toDate() : null);
+  const bx = _boxHist || [], bxP = bx.filter(b => inP(bxD(b))), bxNg = bxP.filter(b => b.verdict === 'fail').length, bxW = bxP.filter(b => b.verdict === 'warn').length;
+  const T = (page, icon, label, color, n, sub) => `<div class="lh-t" onclick="goToItem('${page}','')"><div class="lh-l">${icon} ${label}</div><div class="lh-n" style="color:${color}">${n}</div><div class="lh-s">${sub}</div></div>`;
+  grid.innerHTML = [
+    T('incoming', '📥', '입고 검사', 'var(--blue)', iqP.length + '건', `${per} 합격 ${okP}건${jP ? `, 합격률 ${Math.round(okP / jP * 1000) / 10}%` : ''}<br>전체 등록 ${iq.length}건`),
+    T('nonconf', '⚠️', '부적합 관리', ncP.length ? 'var(--red)' : 'var(--green)', ncP.length + '건', `${per} 발생<br>미결 ${ncOpen}건, 전체 ${nc.length}건`),
+    T('caplan', '📝', '대책서', 'var(--amber)', caP + '건', `${per} 접수<br>검토 및 승인 대기 ${caWait}건`),
+    T('improve', '💡', '개선 제안', 'var(--blue)', ipP.length + '건', `${per} 등록<br>진행중 ${ipOpen}건, 전체 ${ip.length}건`),
+    T('change', '🔄', '변경점 관리', '#7c3aed', ecP.length + '건', `${per} 등록<br>전체 ${ec.length}건`),
+    T('defect', '📉', '수입 불량 현황', 'var(--red)', ncP.length + '건', `${per} 부적합 기준<br>부적합 관리와 같은 데이터`),
+    T('box', '📦', '박스 검사 AI 판정', bxNg ? 'var(--red)' : 'var(--green)', (_boxHist ? bxP.length : '…') + '건', _boxHist ? `${per} 판정, 불합격 ${bxNg}건, 주의 ${bxW}건<br>전체 이력 ${bx.length}건` : '이력 불러오는 중'),
+    T('sup-quality', '🏭', '입고 / 공정 품질 현황', 'var(--text)', sqP.length + '건', `${per} 입고 + 공정 불량<br>${Y}년 누계 ${sqY.length}건${sqRate !== null ? `, 입고 검출률 ${sqRate}%` : ''}`)
+  ].join('');
+  // 최근 입고 검사
+  const rc = { '합격':'b-green', '조건부':'b-blue', '불합격':'b-red', '검사중':'b-gray' };
+  const iqS = iq.filter(r => r.date).sort((a, b) => b.date - a.date).concat(iq.filter(r => !r.date)).slice(0, 6);
+  document.getElementById('lh-in-badge').textContent = `${per} ${iqP.length}건`;
+  document.getElementById('lh-in-list').innerHTML = iqS.map(r => `<div class="lh-row" onclick="goToItem('incoming','${esc(r.seq).replace(/'/g, "\\'")}')">
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--text3);width:84px">${esc(r.dateTxt)}</span>
+      <span style="flex:1"><b>${esc(r.vendor)}</b> <span style="color:var(--text2)">${esc(r.pname)}</span></span>
+      <span class="badge ${rc[r.result] || 'b-gray'}">${esc(r.result || '—')}</span></div>`).join('')
+    || '<div style="padding:22px;text-align:center;color:var(--text3);font-size:13px">등록된 입고 검사가 없습니다</div>';
+  // 최근 박스 판정
+  const vb = { pass:['합격','b-green'], warn:['주의','b-amber'], fail:['불합격','b-red'] };
+  document.getElementById('lh-box-badge').textContent = _boxHist ? `${per} ${bxP.length}건` : '';
+  document.getElementById('lh-box-list').innerHTML = !_boxHist ? '<div style="padding:22px;text-align:center;color:var(--text3);font-size:13px">불러오는 중...</div>'
+    : bx.slice(0, 6).map(b => { const d = bxD(b), v = vb[b.verdict] || ['—','b-gray'];
+      return `<div class="lh-row" onclick="goToItem('box','')"><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--text3);width:84px">${d ? _md(d) + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0') : '—'}</span>
+        <span style="flex:1"><b>${esc(b.model || b.product || '제품')}</b> <span style="color:var(--text2)">${b.score != null ? '일치율 ' + esc(b.score) + '%' : ''}</span></span>
+        <span class="badge ${v[1]}">${v[0]}</span></div>`; }).join('') || '<div style="padding:22px;text-align:center;color:var(--text3);font-size:13px">박스 검사 이력이 없습니다</div>';
+}
 function _iqcRows(){
   const today = new Date(); today.setHours(0,0,0,0);
   const tb = document.querySelector('#sec-incoming table tbody'); if (!tb) return [];
@@ -2160,7 +2276,7 @@ function renderIqcSummary(){
       const now = i === 4;
       const ncClr = ncN[i] === 0 ? ['var(--green-bg)','var(--green)','var(--green-text)'] : ncN[i] >= Math.max(3, mn * .8) ? ['var(--red-bg)','var(--red)','var(--red-text)'] : ['var(--amber-bg)','var(--amber)','var(--amber-text)'];
       return `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
-        <span style="width:74px;text-align:right;flex-shrink:0;line-height:1.25;${now ? 'font-weight:700;color:var(--text)' : 'color:var(--text2)'}">${_WK_NAMES[i]}<br><span style="font-size:9.5px;font-weight:400;color:var(--text3)">${r.st.getMonth()+1}/${r.st.getDate()}~${r.en.getMonth()+1}/${r.en.getDate()}</span></span>
+        <span style="width:74px;text-align:right;flex-shrink:0;line-height:1.25;${now ? 'font-weight:700;color:var(--text)' : 'color:var(--text2)'}">${_WK_NAMES[i]}<br><span style="font-size:9.5px;font-weight:400;color:var(--text3)">${_rngTxt(r)}</span></span>
         <div style="flex:1;display:flex;align-items:center">${inN[i] ? `<div style="height:${now ? 22 : 18}px;border-radius:3px;background:var(--blue);width:${Math.max(14, Math.round(inN[i] / mi * 100))}%;display:flex;align-items:center;padding:0 6px;color:#fff;font-size:11px;font-weight:${now ? 700 : 600};white-space:nowrap">${inN[i]}건</div>` : '<span style="font-size:11px;color:var(--text3)">0건</span>'}</div>
         <div style="flex:1;display:flex;align-items:center">${ncN[i] ? `<div style="height:${now ? 22 : 18}px;border-radius:3px;background:${ncClr[0]};border:1px solid ${ncClr[1]};width:${Math.max(14, Math.round(ncN[i] / mn * 100))}%;display:flex;align-items:center;padding:0 6px;color:${ncClr[2]};font-size:11px;font-weight:${now ? 700 : 600};white-space:nowrap">${ncN[i]}건</div>` : '<span style="font-size:11px;color:var(--green-text)">0건</span>'}</div>
       </div>`;
@@ -3525,14 +3641,14 @@ function regFormIQC(){ return `
   <div id="iqc-scan-label">
     <div style="font-size:13px;color:var(--text2);margin-bottom:2px">
       <span style="margin-right:6px">📄</span><strong style="color:var(--text)">성적서 / 거래명세서 스캔 업로드</strong>
-      <span style="font-size:11px;color:var(--text3);margin-left:6px">(드래그하면 AI가 자동 입력)</span>
+      <span style="font-size:11px;color:var(--text3);margin-left:6px">(드래그하면 AI가 자동 입력, 입고일은 성적서의 납품일자 기준)</span>
     </div>
     <div style="font-size:11px;color:var(--text3);margin-top:2px">JPG · PNG · PDF 지원</div>
   </div>
   <div id="iqc-scan-status" style="display:none;font-size:12px;padding:4px 0"></div>
 </div>
 <div class="fgrid">
-  <div class="fg"><label>입고일</label><input id="iqc-f-date" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+  <div class="fg"><label>입고일 (검사일) <span id="iqc-f-date-src" style="font-weight:400;font-size:11px;color:var(--text3)">성적서 업로드 시 납품일자 기준</span></label><input id="iqc-f-date" type="date" value="${(t => t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'))(new Date())}"></div>
   <div class="fg"><label>업체명 (협력사)</label><select id="iqc-f-vendor"><option value="">-- 선택 --</option>${vendorStore.map(v=>`<option value="${v.name}">${v.name}</option>`).join('')}</select></div>
   <div class="fg"><label>품번</label><input id="iqc-f-pno" type="text" placeholder="예) PCB-A102"></div>
   <div class="fg"><label>품명 (부품명)</label><input id="iqc-f-pname" type="text" placeholder="예) COVER FRONT ASSY"></div>
@@ -6183,6 +6299,19 @@ function caApprove(btn, num) {
 }
 
 
+/* 납품일자 정리: YYYY-MM-DD, YYYY.MM.DD, MM-DD, 12/10, 12월 10일 → YYYY-MM-DD (연도 없으면 올해, 올해로 하면 미래가 되는 경우 작년) */
+function iqcNormDate(v){
+  v = String(v || '').trim(); if (!v) return '';
+  let y, m, d, x;
+  if ((x = v.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+  else if ((x = v.match(/^(\d{2})[.\-\/](\d{1,2})[.\-\/](\d{1,2})$/))) { y = 2000 + +x[1]; m = +x[2]; d = +x[3]; }
+  else if ((x = v.match(/(\d{1,2})\D+(\d{1,2})/))) {
+    m = +x[1]; d = +x[2]; const t = new Date(); y = t.getFullYear();
+    if (new Date(y, m - 1, d) - t > 7 * 86400000) y--;
+  } else return '';
+  if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
 /* ── IQC 성적서 AI 스캔 ── */
 async function iqcHandleScanFiles(files){
   if(!files||!files.length) return;
@@ -6202,7 +6331,7 @@ async function iqcHandleScanFiles(files){
       const contentPart = isPdf
         ? { type:'document', source:{ type:'base64', media_type:'application/pdf', data:base64 } }
         : { type:'image',    source:{ type:'base64', media_type:file.type, data:base64 } };
-      const prompt = `이 문서(성적서/거래명세서/납품서)에서 정보를 추출하세요. 반드시 JSON만 출력하고 다른 텍스트는 없이 순수 JSON만 응답하세요.\n규칙: vendor는 공급업체/납품업체(발행 회사명), 수신처·바이어는 제외. date는 발행일/납품일 YYYY-MM-DD 형식.\n{"vendor":"공급업체명","date":"YYYY-MM-DD","part_no":"품번","part_name":"품명","model":"모델명","delivery_no":"납품서번호","qty":0,"defect_desc":"검사항목 또는 불량내용","note":"원재료명/검사원/합격여부 등 기타"}`;
+      const prompt = `이 문서(성적서/거래명세서/납품서)에서 정보를 추출하세요. 반드시 JSON만 출력하고 다른 텍스트는 없이 순수 JSON만 응답하세요.\n규칙: vendor는 공급업체/납품업체(발행 회사명), 수신처와 바이어는 제외.\n날짜 규칙 (중요): delivery_date는 문서에 적힌 "납품일자, 납품일, 입고일자, 입고일, 납기일, Delivery Date" 값입니다. 인쇄된 글자뿐 아니라 손으로 쓴 수기 글씨, 도장 안의 날짜도 꼭 읽으세요. 수기로 고쳐 쓴 날짜가 있으면 수기 날짜를 우선합니다. 연도가 없으면 연도를 비워 MM-DD로 적으세요. 납품일자가 없으면 빈 문자열.\ndelivery_date_src는 "수기" 또는 "인쇄". issue_date는 발행일, 작성일, 검사일 등 다른 날짜(YYYY-MM-DD).\n{"vendor":"공급업체명","delivery_date":"YYYY-MM-DD 또는 MM-DD","delivery_date_src":"수기 또는 인쇄","delivery_date_label":"문서에 적힌 날짜 항목 이름","issue_date":"YYYY-MM-DD","part_no":"품번","part_name":"품명","model":"모델명","delivery_no":"납품서번호","qty":0,"defect_desc":"검사항목 또는 불량내용","note":"원재료명/검사원/합격여부 등 기타"}`;
       const resp = await fetch('https://api.anthropic.com/v1/messages',{
         method:'POST',
         headers:{
@@ -6212,7 +6341,7 @@ async function iqcHandleScanFiles(files){
           'anthropic-dangerous-direct-browser-access':'true'
         },
         body: JSON.stringify({
-          model:'claude-sonnet-5-5', max_tokens:800,
+          model:'claude-sonnet-5-5', max_tokens:1000, temperature:0,
           messages:[{ role:'user', content:[ contentPart, { type:'text', text:prompt } ] }]
         })
       });
@@ -6223,7 +6352,18 @@ async function iqcHandleScanFiles(files){
       let p;
       try { p = JSON.parse(raw); } catch(e){ throw new Error('파싱 실패'); }
       const set = (id, val) => { const el=document.getElementById(id); if(el&&val) el.value=val; };
-      if(p.date) set('iqc-f-date', p.date);
+      // 입고일(검사일) 기준: 성적서의 납품일자(수기 또는 인쇄)가 있으면 그 날짜, 없으면 오늘 날짜 그대로
+      let dateMsg = '';
+      const dd = iqcNormDate(p.delivery_date);
+      if (dd){
+        set('iqc-f-date', dd);
+        dateMsg = ` 입고일은 성적서의 ${p.delivery_date_label || '납품일자'}(${p.delivery_date_src || '표기'}) ${dd} 기준입니다.`;
+      } else {
+        const t = new Date(); set('iqc-f-date', `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+        dateMsg = ' 성적서에 납품일자가 없어 입고일은 오늘 날짜로 두었습니다. 필요하면 직접 고쳐 주세요.';
+      }
+      const hint = document.getElementById('iqc-f-date-src');
+      if (hint){ hint.textContent = dd ? `📌 성적서 ${p.delivery_date_label || '납품일자'} (${p.delivery_date_src || '표기'}) 기준` : '⚠️ 성적서에 납품일자 없음, 오늘 날짜'; hint.style.color = dd ? 'var(--green-text)' : 'var(--amber-text)'; }
       if(p.vendor){
         const sel = document.getElementById('iqc-f-vendor');
         if(sel){
@@ -6253,7 +6393,7 @@ async function iqcHandleScanFiles(files){
       set('iqc-f-nc-desc', p.defect_desc);
       set('iqc-f-note',    p.note);
       iqcCalcRate();
-      iqcScanStatus('✅ AI 자동 입력 완료 — 내용을 확인 후 수정하세요.','ok');
+      iqcScanStatus('✅ AI 자동 입력 완료.' + dateMsg + ' 내용을 확인 후 수정하세요.', dd ? 'ok' : 'warn');
     } catch(err){
       iqcScanStatus('⚠️ 분석 실패 — 직접 입력해주세요 (' + err.message + ')','warn');
     }
