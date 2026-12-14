@@ -658,7 +658,7 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
     <div class="logo-divider"></div>
     <div class="logo-sys">IQC_Management</div>
     <div class="logo-sys-en">Incoming Quality Control</div>
-    <div id="app-ver" style="font-size:10px;color:rgba(255,255,255,.55);margin-top:3px;font-family:monospace">ver v1214-37</div>
+    <div id="app-ver" style="font-size:10px;color:rgba(255,255,255,.55);margin-top:3px;font-family:monospace">ver v1214-38</div>
   </div>
 
   <div class="nav-group">
@@ -683,10 +683,6 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12L8 4l5 8H3z"/></svg>
       개선 제안
     </div>
-    <div class="nav-item" onclick="nav('quality',this)">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l1.5 3 3.5.5-2.5 2.5.5 3.5L8 10l-3 1.5.5-3.5L3 5.5l3.5-.5z"/></svg>
-      품질 개선
-    </div>
     <div class="nav-item" onclick="nav('change',this)">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h10l-3 3 3 3H2V4z"/><path d="M14 8H6"/></svg>
       변경점 관리
@@ -699,6 +695,10 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M5 8l2 2 4-4"/></svg>
       박스 검사 AI 판정
     </div>
+    <div class="nav-item" onclick="nav('sup-quality',this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13h12M4 11V7M7 11V4M10 11V8M13 11V5"/></svg>
+      입고 / 공정 품질 현황
+    </div>
   </div>
 
   <div class="nav-group nav-module">
@@ -710,14 +710,6 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
     <div class="nav-item" onclick="nav('sup-list',this)">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h12M2 12h8"/></svg>
       협력사 목록
-    </div>
-    <div class="nav-item" onclick="nav('sup-audit',this)">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 8l3 3 5-5"/><circle cx="8" cy="8" r="6"/></svg>
-      등록·심사
-    </div>
-    <div class="nav-item" onclick="nav('sup-quality',this)">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13h12M4 11V7M7 11V4M10 11V8M13 11V5"/></svg>
-      입고 / 공정 품질 현황
     </div>
     <div class="nav-item" onclick="nav('sup-eval',this)">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v2M8 12v2M2 8h2M12 8h2"/><circle cx="8" cy="8" r="4"/></svg>
@@ -1377,30 +1369,6 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
 </div>
 
 <!-- ════ 품질개선 ════ -->
-<div class="sec" id="sec-quality">
-  <div class="card" style="margin-bottom:20px">
-    <div class="card-head" style="display:flex;align-items:center;justify-content:space-between">
-      <div class="card-title">AI 활용 DB 구축 과제</div>
-      <button class="btn btn-sm" onclick="openQualityRegModal('quality_records')">+ 추가</button>
-    </div>
-    <div class="tbl-wrap"><table>
-      <thead><tr><th>과제명</th><th>담당</th><th>진행률</th><th>상태</th></tr></thead>
-      <tbody id="quality-tbody-1"></tbody>
-    </table></div>
-  </div>
-  <div class="card">
-    <div class="card-head" style="display:flex;align-items:center;justify-content:space-between">
-      <div class="card-title">품질 개선 과제</div>
-      <button class="btn btn-sm" onclick="openQualityRegModal('quality_records2')">+ 추가</button>
-    </div>
-    <div class="tbl-wrap"><table>
-      <thead><tr><th>과제명</th><th>담당</th><th>진행률</th><th>상태</th></tr></thead>
-      <tbody id="quality-tbody-2"></tbody>
-    </table></div>
-  </div>
-</div>
-
-<!-- ════ 변경점 ════ -->
 <div class="sec" id="sec-change">
   <div class="card">
     <div class="card-head" style="display:flex;align-items:center;justify-content:space-between">
@@ -1599,38 +1567,6 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
 </div>
 
 <!-- ════ 등록·심사 ════ -->
-<div class="sec" id="sec-sup-audit">
-  <div class="row2">
-    <div class="card">
-      <div class="card-head"><div class="card-title">신규 등록 심사 현황</div></div>
-      <div class="tbl-wrap"><table>
-        <thead><tr><th>업체명</th><th>분류</th><th>신청일</th><th>심사단계</th><th>진행</th></tr></thead>
-        <tbody>
-          <tr><td>에스엔티</td><td><span class="tag">금속</span></td><td>04.01</td><td>서류검토</td><td><span class="badge b-blue">진행중</span></td></tr>
-          <tr><td>KMT코리아</td><td><span class="tag">플라스틱</span></td><td>03.20</td><td>현장심사</td><td><span class="badge b-amber">일정조율</span></td></tr>
-          <tr><td>한울전자</td><td><span class="tag">전자부품</span></td><td>03.10</td><td>최종승인</td><td><span class="badge b-green">승인대기</span></td></tr>
-        </tbody>
-      </table></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title">심사 체크리스트</div></div>
-      <div class="tbl-wrap"><table>
-        <thead><tr><th>항목</th><th>배점</th><th>기준</th></tr></thead>
-        <tbody>
-          <tr><td>품질경영시스템</td><td>30점</td><td>ISO 9001 인증 여부</td></tr>
-          <tr><td>생산설비 및 공정</td><td>25점</td><td>설비능력 및 관리수준</td></tr>
-          <tr><td>검사·측정장비</td><td>20점</td><td>교정 관리 현황</td></tr>
-          <tr><td>인력 및 교육</td><td>15점</td><td>전문인력 보유 현황</td></tr>
-          <tr><td>재무 안정성</td><td>10점</td><td>신용등급 및 재무제표</td></tr>
-        </tbody>
-      </table></div>
-      <div class="divider"></div>
-      <div style="font-size:12px;color:var(--text2)">등록 기준: 70점 이상 / A등급: 90점+ / B: 80–89 / C: 70–79 / D: 60–69</div>
-    </div>
-  </div>
-</div>
-
-<!-- ════ 정기평가 ════ -->
 <div class="sec" id="sec-sup-quality">
   <div class="card" id="sq-card" style="position:relative"
     ondragover="if([...event.dataTransfer.types].includes('Files')){event.preventDefault();this.classList.add('sq-drag')}"
