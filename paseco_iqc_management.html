@@ -291,6 +291,7 @@ tbody tr:hover td { background: var(--bg); }
 
 /* ══ WEEK COMPARE CARDS ══ */
 .wc-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+.vc-it:hover,.vc-it.on{background:var(--blue-bg);color:var(--blue-text)}
 .sum-mode-btn{padding:5px 12px;border:1px solid var(--border2);border-radius:16px;background:var(--surface);font-size:12px;cursor:pointer;color:var(--text2)}
 .sum-mode-btn.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 .lh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -667,7 +668,7 @@ table.sqc{width:100%;font-size:12px;border-collapse:collapse}table.sqc th,table.
     <div class="logo-divider"></div>
     <div class="logo-sys">IQC_Management</div>
     <div class="logo-sys-en">Incoming Quality Control</div>
-    <div id="app-ver" style="font-size:10px;color:rgba(255,255,255,.55);margin-top:3px;font-family:monospace">ver v1214-40</div>
+    <div id="app-ver" style="font-size:10px;color:rgba(255,255,255,.55);margin-top:3px;font-family:monospace">ver v1214-41</div>
   </div>
 
   <div class="nav-group">
@@ -3357,7 +3358,7 @@ async function submitReg(){
     const seq  = 'IQC-' + nowYM() + '-' + pad2(iqcSeq++);
     const mmdd = date ? date.slice(5).replace('-','.') : '—';
     const attachments = await _uploadAttachments(seq);
-    const d = { seq, mmdd, vendor, pnum, pname, inQty, ncQty, result, inspector, attachments };
+    const d = { seq, mmdd, date, vendor, pnum, pname, inQty, ncQty, result, inspector, attachments };
     const newId = await _saveRecordToCloud('iqc_records', d);
     d._docId = newId; d._col = 'iqc_records';
     const tbody = document.querySelector('#sec-incoming table tbody');
@@ -3649,7 +3650,7 @@ function regFormIQC(){ return `
 </div>
 <div class="fgrid">
   <div class="fg"><label>입고일 (검사일) <span id="iqc-f-date-src" style="font-weight:400;font-size:11px;color:var(--text3)">성적서 업로드 시 납품일자 기준</span></label><input id="iqc-f-date" type="date" value="${(t => t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'))(new Date())}"></div>
-  <div class="fg"><label>업체명 (협력사)</label><select id="iqc-f-vendor"><option value="">-- 선택 --</option>${vendorStore.map(v=>`<option value="${v.name}">${v.name}</option>`).join('')}</select></div>
+  <div class="fg"><label>업체명 (협력사) <span style="font-weight:400;font-size:11px;color:var(--text3)">선택 또는 직접 입력, 초성 검색 가능</span></label>${vcHtml('iqc-f-vendor')}</div>
   <div class="fg"><label>품번</label><input id="iqc-f-pno" type="text" placeholder="예) PCB-A102"></div>
   <div class="fg"><label>품명 (부품명)</label><input id="iqc-f-pname" type="text" placeholder="예) COVER FRONT ASSY"></div>
   <div class="fg"><label>제품명</label><input id="iqc-f-model" type="text" placeholder="예) 아이콘2.0"></div>
@@ -6299,6 +6300,87 @@ function caApprove(btn, num) {
 }
 
 
+/* ── 업체명 입력칸: 목록에서 고르거나 직접 입력, 초성(ㄷㅅ)이나 일부 글자로 찾기 ── */
+const _CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const _cho = ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? _CHO[Math.floor(c / 588)] : ch; };
+const _vcNorm = v => String(v || '').replace(/\(주\)|㈜|주식회사|\(유\)|\s/g, '').toLowerCase();
+function vcNames(){
+  const set = new Map();
+  const add = v => { v = String(v || '').trim(); if (!v || v === '—') return; const k = _vcNorm(v); if (k && !set.has(k)) set.set(k, v); };
+  (typeof vendorStore !== 'undefined' ? vendorStore : []).forEach(v => add(v.name));
+  try { _iqcRows().forEach(r => add(r.vendor)); } catch(e){}
+  try { (typeof _sqRows !== 'undefined' ? _sqRows : []).forEach(r => add(r.vendor)); } catch(e){}
+  return [...set.values()];
+}
+function vcMatch(q, limit){
+  const names = vcNames(); q = _vcNorm(q);
+  if (!q) return names.slice().sort((a, b) => a.localeCompare(b, 'ko')).slice(0, limit || 400);
+  const qa = [...q], out = [];
+  names.forEach(nm => {
+    const n = [..._vcNorm(nm)];
+    for (let i = 0; i + qa.length <= n.length; i++){
+      if (qa.every((c, j) => c === n[i + j] || (_CHO.includes(c) && _cho(n[i + j]) === c))){ out.push([nm, i, n.length]); break; }
+    }
+  });
+  out.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0].localeCompare(b[0], 'ko'));
+  return out.slice(0, limit || 30).map(x => x[0]);
+}
+function vcHtml(id){
+  return `<div class="vc-wrap" style="position:relative;display:flex">
+    <input id="${id}" type="text" autocomplete="off" placeholder="업체명 입력 또는 ▼ 선택 (예: ㄷㅅ)" style="flex:1;border-top-right-radius:0;border-bottom-right-radius:0"
+      oninput="vcOpen(this)" onfocus="vcOpen(this)" onkeydown="vcKey(event,this)" onblur="setTimeout(()=>vcClose(this),180)">
+    <button type="button" tabindex="-1" onmousedown="event.preventDefault()" onclick="const i=document.getElementById('${id}');i.dataset.all='1';i.focus();vcOpen(i,true)"
+      style="border:1px solid var(--border2);border-left:0;background:var(--surface2);padding:0 10px;border-radius:0 var(--radius) var(--radius) 0;cursor:pointer">▼</button>
+    <div class="vc-list" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:50;max-height:240px;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.12);margin-top:2px"></div>
+  </div>`;
+}
+function vcOpen(inp, all){
+  const box = inp.parentElement.querySelector('.vc-list'); if (!box) return;
+  const list = vcMatch(all ? '' : inp.value, all ? 400 : 30);
+  const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const v = inp.value.trim();
+  box.innerHTML = list.map((n, i) => `<div class="vc-it${i === 0 ? ' on' : ''}" data-v="${esc(n)}" onmousedown="event.preventDefault();vcPick(this)" style="padding:7px 10px;cursor:pointer;font-size:13px">${esc(n)}</div>`).join('')
+    + (v && !list.some(n => _vcNorm(n) === _vcNorm(v)) ? `<div style="padding:7px 10px;font-size:12px;color:var(--text3);border-top:1px solid var(--border)">목록에 없으면 입력한 "${esc(v)}" 그대로 등록됩니다</div>` : '')
+    || '<div style="padding:7px 10px;font-size:12px;color:var(--text3)">일치하는 업체가 없습니다. 입력한 그대로 등록됩니다</div>';
+  box.style.display = '';
+}
+function vcPick(el){ const inp = el.closest('.vc-wrap').querySelector('input'); inp.value = el.dataset.v; vcClose(inp); }
+function vcClose(inp){ const box = inp && inp.parentElement.querySelector('.vc-list'); if (box) box.style.display = 'none'; }
+function vcKey(e, inp){
+  const box = inp.parentElement.querySelector('.vc-list'); if (!box || box.style.display === 'none') return;
+  const its = [...box.querySelectorAll('.vc-it')]; let i = its.findIndex(x => x.classList.contains('on'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if (its[i]) its[i].classList.remove('on'); i = Math.max(0, Math.min(its.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); if (its[i]){ its[i].classList.add('on'); its[i].scrollIntoView({ block:'nearest' }); } }
+  else if (e.key === 'Enter'){ if (its[i]){ e.preventDefault(); vcPick(its[i]); } }
+  else if (e.key === 'Escape') vcClose(inp);
+}
+/* 성적서 사진 준비: 큰 사진을 줄이고(API 5MB 제한), 옆으로 찍힌 경우를 위해 90도 돌린 사진과 원본 확대 조각을 함께 보냄 */
+async function iqcScanImageParts(dataUrl){
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('이미지를 열 수 없음')); i.src = dataUrl; });
+  const W = img.naturalWidth, H = img.naturalHeight, parts = [];
+  const enc = (cv, max) => { let q = 0.9, u; do { u = cv.toDataURL('image/jpeg', q); q -= 0.08; } while (u.length * 0.75 > (max || 1500000) && q > 0.4); return u.split(',')[1]; };
+  const push = (cv, label) => { parts.push({ type:'image', source:{ type:'base64', media_type:'image/jpeg', data: enc(cv) } }); parts.push({ type:'text', text: label }); };
+  // 전체 사진: 원본 방향, 시계 방향 90도, 반시계 방향 90도
+  for (const rot of [0, 90, -90]){
+    const sc = Math.min(1, 1568 / Math.max(W, H)), w = Math.round(W * sc), h = Math.round(H * sc);
+    const cv = document.createElement('canvas'); cv.width = rot ? h : w; cv.height = rot ? w : h;
+    const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+    if (rot === 90){ x.translate(h, 0); x.rotate(Math.PI / 2); } else if (rot === -90){ x.translate(0, w); x.rotate(-Math.PI / 2); }
+    x.drawImage(img, 0, 0, w, h);
+    push(cv, rot ? `[문서 전체를 ${rot > 0 ? '시계' : '반시계'} 방향으로 90도 돌린 것]` : '[문서 전체, 찍은 그대로]');
+  }
+  // 확대 조각 2x2 (원본 해상도)
+  if (W * H > 2500000){
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++){
+      const ov = 0.06, x0 = Math.max(0, Math.round((c / 2 - ov) * W)), y0 = Math.max(0, Math.round((r / 2 - ov) * H));
+      const tw = Math.min(W, Math.round(((c + 1) / 2 + ov) * W)) - x0, th = Math.min(H, Math.round(((r + 1) / 2 + ov) * H)) - y0;
+      const sc = Math.min(1, 1568 / Math.max(tw, th), Math.sqrt(1150000 / (tw * th)));
+      const cv = document.createElement('canvas'); cv.width = Math.round(tw * sc); cv.height = Math.round(th * sc);
+      cv.getContext('2d').drawImage(img, x0, y0, tw, th, 0, 0, cv.width, cv.height);
+      push(cv, `[찍은 그대로 방향의 확대 조각: ${r ? '아래' : '위'} ${c ? '오른쪽' : '왼쪽'}]`);
+    }
+  }
+  return parts;
+}
 /* 납품일자 정리: YYYY-MM-DD, YYYY.MM.DD, MM-DD, 12/10, 12월 10일 → YYYY-MM-DD (연도 없으면 올해, 올해로 하면 미래가 되는 경우 작년) */
 function iqcNormDate(v){
   v = String(v || '').trim(); if (!v) return '';
@@ -6323,15 +6405,15 @@ async function iqcHandleScanFiles(files){
   if(!apiKey || !apiKey.startsWith('sk-ant')){
     iqcScanStatus('❌ 상단 API Key를 먼저 입력해주세요.','err'); return;
   }
-  iqcScanStatus('🔍 AI가 문서를 분석 중입니다...','loading');
+  iqcScanStatus('🔍 AI가 문서를 분석 중입니다... (사진은 방향과 크기를 맞추는 중)','loading');
   const reader = new FileReader();
   reader.onload = async (e) => {
     const base64 = e.target.result.split(',')[1];
     try {
-      const contentPart = isPdf
-        ? { type:'document', source:{ type:'base64', media_type:'application/pdf', data:base64 } }
-        : { type:'image',    source:{ type:'base64', media_type:file.type, data:base64 } };
-      const prompt = `이 문서(성적서/거래명세서/납품서)에서 정보를 추출하세요. 반드시 JSON만 출력하고 다른 텍스트는 없이 순수 JSON만 응답하세요.\n규칙: vendor는 공급업체/납품업체(발행 회사명), 수신처와 바이어는 제외.\n날짜 규칙 (중요): delivery_date는 문서에 적힌 "납품일자, 납품일, 입고일자, 입고일, 납기일, Delivery Date" 값입니다. 인쇄된 글자뿐 아니라 손으로 쓴 수기 글씨, 도장 안의 날짜도 꼭 읽으세요. 수기로 고쳐 쓴 날짜가 있으면 수기 날짜를 우선합니다. 연도가 없으면 연도를 비워 MM-DD로 적으세요. 납품일자가 없으면 빈 문자열.\ndelivery_date_src는 "수기" 또는 "인쇄". issue_date는 발행일, 작성일, 검사일 등 다른 날짜(YYYY-MM-DD).\n{"vendor":"공급업체명","delivery_date":"YYYY-MM-DD 또는 MM-DD","delivery_date_src":"수기 또는 인쇄","delivery_date_label":"문서에 적힌 날짜 항목 이름","issue_date":"YYYY-MM-DD","part_no":"품번","part_name":"품명","model":"모델명","delivery_no":"납품서번호","qty":0,"defect_desc":"검사항목 또는 불량내용","note":"원재료명/검사원/합격여부 등 기타"}`;
+      let parts;
+      if (isPdf) parts = [{ type:'document', source:{ type:'base64', media_type:'application/pdf', data:base64 } }];
+      else parts = await iqcScanImageParts(e.target.result);
+      const prompt = (isPdf ? '' : `위 이미지들은 같은 문서를 찍은 사진입니다. 원본, 90도씩 돌린 사진, 원본의 확대 조각이 함께 있으니 글자가 바로 보이는 방향을 기준으로, 작은 글씨는 확대 조각에서 읽으세요. 문서 밖의 물건(명함 등)은 무시하세요.\n`) + `이 문서(성적서/거래명세서/납품서)에서 정보를 추출하세요. 반드시 JSON만 출력하고 다른 텍스트는 없이 순수 JSON만 응답하세요.\n규칙: vendor는 공급업체/납품업체(발행 회사명), 수신처와 바이어는 제외.\n날짜 규칙 (중요): delivery_date는 문서에 적힌 "납품일자, 납품일, 입고일자, 입고일, 납기일, Delivery Date" 값입니다. 인쇄된 글자뿐 아니라 손으로 쓴 수기 글씨, 도장 안의 날짜도 꼭 읽으세요. 수기로 고쳐 쓴 날짜가 있으면 수기 날짜를 우선합니다. 연도가 없으면 연도를 비워 MM-DD로 적으세요. 납품일자가 없으면 빈 문자열.\ndelivery_date_src는 "수기" 또는 "인쇄". issue_date는 발행일, 작성일, 검사일 등 다른 날짜(YYYY-MM-DD).\n{"vendor":"공급업체명","delivery_date":"YYYY-MM-DD 또는 MM-DD","delivery_date_src":"수기 또는 인쇄","delivery_date_label":"문서에 적힌 날짜 항목 이름","issue_date":"YYYY-MM-DD","result":"종합 판정 (합격, 불합격, 조건부합격 중 하나, 없으면 빈 문자열)","lot_no":"LOT 번호","part_no":"품번","part_name":"품명","model":"모델명","delivery_no":"납품서번호","qty":0,"defect_desc":"검사항목 또는 불량내용","note":"원재료명/검사원/합격여부 등 기타"}`;
       const resp = await fetch('https://api.anthropic.com/v1/messages',{
         method:'POST',
         headers:{
@@ -6342,15 +6424,15 @@ async function iqcHandleScanFiles(files){
         },
         body: JSON.stringify({
           model:'claude-sonnet-5-5', max_tokens:1000, temperature:0,
-          messages:[{ role:'user', content:[ contentPart, { type:'text', text:prompt } ] }]
+          messages:[{ role:'user', content:[ ...parts, { type:'text', text:prompt } ] }]
         })
       });
-      if(!resp.ok) throw new Error('API ' + resp.status);
+      if(!resp.ok){ const et = await resp.text().catch(() => ''); let m = et; try { m = JSON.parse(et).error.message; } catch(x){} throw new Error('API ' + resp.status + ': ' + String(m).slice(0, 120)); }
       const data = await resp.json();
       const raw = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim()
         .replace(/```json\n?/g,'').replace(/```/g,'').trim();
       let p;
-      try { p = JSON.parse(raw); } catch(e){ throw new Error('파싱 실패'); }
+      try { p = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch(e){ throw new Error('AI 응답을 읽지 못함'); }
       const set = (id, val) => { const el=document.getElementById(id); if(el&&val) el.value=val; };
       // 입고일(검사일) 기준: 성적서의 납품일자(수기 또는 인쇄)가 있으면 그 날짜, 없으면 오늘 날짜 그대로
       let dateMsg = '';
@@ -6365,25 +6447,9 @@ async function iqcHandleScanFiles(files){
       const hint = document.getElementById('iqc-f-date-src');
       if (hint){ hint.textContent = dd ? `📌 성적서 ${p.delivery_date_label || '납품일자'} (${p.delivery_date_src || '표기'}) 기준` : '⚠️ 성적서에 납품일자 없음, 오늘 날짜'; hint.style.color = dd ? 'var(--green-text)' : 'var(--amber-text)'; }
       if(p.vendor){
-        const sel = document.getElementById('iqc-f-vendor');
-        if(sel){
-          // 정확 매칭
-          let matched = [...sel.options].find(o => o.value === p.vendor);
-          // 부분 매칭 (특수문자 제거 후 비교)
-          if(!matched){
-            const clean = v => v.replace(/[\(\)㈜주식회사\s\.]/g,'').toLowerCase();
-            matched = [...sel.options].find(o => {
-              const ov = clean(o.value), pv = clean(p.vendor);
-              return ov && pv && (ov.includes(pv) || pv.includes(ov));
-            });
-          }
-          if(matched){ sel.value = matched.value; }
-          else {
-            const o = document.createElement('option');
-            o.value = p.vendor; o.textContent = p.vendor + ' (신규)';
-            sel.appendChild(o); sel.value = p.vendor;
-          }
-        }
+        const vi = document.getElementById('iqc-f-vendor');
+        if (vi){ const best = vcMatch(p.vendor, 1)[0]; const clean = v => String(v).replace(/[\(\)㈜\s\.]|주식회사/g,'').toLowerCase();
+          vi.value = best && (clean(best).includes(clean(p.vendor)) || clean(p.vendor).includes(clean(best))) ? best : p.vendor; }
       }
       set('iqc-f-pno',     p.part_no);
       set('iqc-f-pname',   p.part_name);
@@ -6391,7 +6457,9 @@ async function iqcHandleScanFiles(files){
       set('iqc-f-dno',     p.delivery_no);
       if(p.qty > 0) set('iqc-f-qty', p.qty);
       set('iqc-f-nc-desc', p.defect_desc);
-      set('iqc-f-note',    p.note);
+      set('iqc-f-note',    [p.note, p.lot_no ? 'LOT ' + p.lot_no : ''].filter(Boolean).join(' / '));
+      if (p.result){ const rs = document.getElementById('iqc-f-result'); const v = /불합격|NG/i.test(p.result) ? '불합격' : /조건/.test(p.result) ? '조건부합격' : /합격|OK|PASS/i.test(p.result) ? '합격' : '';
+        if (rs && v){ rs.value = v; if (typeof iqcResultChange === 'function') iqcResultChange(v); } }
       iqcCalcRate();
       iqcScanStatus('✅ AI 자동 입력 완료.' + dateMsg + ' 내용을 확인 후 수정하세요.', dd ? 'ok' : 'warn');
     } catch(err){
